@@ -57,7 +57,7 @@
       b.type = 'button';
       b.appendChild(el('span', 'badge ' + (mem ? 'b-mem' : (open ? 'b-open' : 'b-lock')),
         mem ? 'محفوظ' : (open ? 'مفتوحة' : 'مقفولة')));
-      b.appendChild(el('span', 'nm', s.name.replace('سُورَةُ ', '')));
+      b.appendChild(el('span', 'nm', s.short || s.name.replace('سُورَةُ ', '')));
       b.appendChild(el('span', 'badge b-lock', ar(s.ayahs.length) + ' آية'));
       b.addEventListener('click', function () {
         if (open || mem) openSurah(n);
@@ -77,7 +77,7 @@
       var b = el('button', 'item');
       b.type = 'button';
       b.appendChild(el('span', 'badge b-mem', 'محفوظ'));
-      b.appendChild(el('span', 'nm', s.name.replace('سُورَةُ ', '')));
+      b.appendChild(el('span', 'nm', s.short || s.name.replace('سُورَةُ ', '')));
       b.appendChild(el('span', 'badge b-lock', ar(s.ayahs.length) + ' آية'));
       b.addEventListener('click', function () { openSurah(n); });
       li.appendChild(b); memList.appendChild(li);

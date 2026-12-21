@@ -162,7 +162,7 @@
   }
 
   function playOn(el, src) {
-    return new Promise(function (res) {
+    return new Promise(function (res, rej) {
       var done = function () {
         el.removeEventListener('ended', done);
         el.removeEventListener('error', done);
@@ -173,7 +173,11 @@
       if (el.getAttribute('src') !== src) el.src = src;
       try { el.currentTime = 0; } catch (e) {}
       var pr = el.play();
-      if (pr && pr.catch) pr.catch(function () { done(); });
+      if (pr && pr.catch) pr.catch(function (err) {
+        el.removeEventListener('ended', done);
+        el.removeEventListener('error', done);
+        rej(err);
+      });
     });
   }
 
@@ -199,7 +203,15 @@
           if (token !== playToken) return;
           audio = cur;
           highlight(idx, rep);
-          await playOn(cur, src);
+          try {
+            await playOn(cur, src);
+          } catch (e) {
+            if (token !== playToken) return;
+            stopAudio();
+            var hint = $('play-hint');
+            if (hint) { hint.textContent = 'المتصفح منع التشغيل - دوس على «اسمع السورة» تاني.'; hint.hidden = false; }
+            return;
+          }
           if (token !== playToken) return;
           var lastRep = rep === repeatCount;
           var lastAyah = n === list.length - 1;
@@ -211,6 +223,22 @@
       }
       if (token === playToken) stopAudio();
     })();
+  }
+
+  function playFrom(i) {
+    if (!currentSurah) return;
+    var list = [];
+    for (var k = i; k < currentSurah.ayahs.length; k++) list.push(k);
+    runSequence(list);
+  }
+
+  function playAll() {
+    if (!currentSurah) return;
+    var hint = $('play-hint');
+    if (hint) hint.hidden = true;
+    var list = [];
+    for (var k = 0; k < currentSurah.ayahs.length; k++) list.push(k);
+    runSequence(list);
   }
 
   function stopAudio() {

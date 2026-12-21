@@ -4,7 +4,27 @@
 
   var ENDPOINT = 'https://script.google.com/macros/s/AKfycbx9R4dg9GNI6m1rEY0ECW-QfefCp5ji2646PtGCidfNGYYE_1KoRbOv0lHKDtGPSqTa/exec';
   var RECITE_KEY = 'tasmie-labeeb-7f3k9q2x';
-  var AUDIO_BASE = 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/';
+  var AUDIO_BASE = 'https://cdn.islamic.network/quran/audio/';
+  var RECITERS = [
+    { id: 'ar.alafasy', name: 'مشاري العفاسي', b: 128 },
+    { id: 'ar.husary', name: 'محمود خليل الحصري (مرتّل)', b: 128 },
+    { id: 'ar.minshawi', name: 'محمد صديق المنشاوي (مرتّل)', b: 128 },
+    { id: 'ar.mahermuaiqly', name: 'ماهر المعيقلي', b: 128 },
+    { id: 'ar.hudhaify', name: 'علي الحذيفي', b: 128 },
+    { id: 'ar.muhammadayyoub', name: 'محمد أيوب', b: 128 },
+    { id: 'ar.shaatree', name: 'أبو بكر الشاطري', b: 128 },
+    { id: 'ar.abdulbasitmurattal', name: 'عبد الباسط عبد الصمد (مرتّل)', b: 64 },
+    { id: 'ar.abdullahbasfar', name: 'عبد الله بصفر', b: 64 }
+  ];
+  var reciterId = 'ar.alafasy';
+  try { reciterId = localStorage.getItem('hifz.reciter') || 'ar.alafasy'; } catch (e) {}
+
+  function audioUrl(g) {
+    var r = null;
+    for (var i = 0; i < RECITERS.length; i++) { if (RECITERS[i].id === reciterId) r = RECITERS[i]; }
+    if (!r) r = RECITERS[0];
+    return AUDIO_BASE + r.b + '/' + r.id + '/' + g + '.mp3';
+  }
   var STORE = 'hifz.state.v1';
 
   var state = null;
@@ -139,7 +159,7 @@
   function startPlay() {
     var a = currentSurah.ayahs[playIndex];
     if (!a) return stopAudio();
-    audio.src = AUDIO_BASE + a.g + '.mp3';
+    audio.src = audioUrl(a.g);
     audio.play().catch(function () {});
     playing = true;
     highlight(playIndex);
@@ -181,6 +201,7 @@
     $('rec-done').hidden = true;
     $('rec-sent').hidden = true;
     $('rec-error').hidden = true;
+    $('btn-dl').hidden = true;
     $('rec-error').textContent = '';
     $('btn-send').disabled = false;
     if (recTimer) { clearInterval(recTimer); recTimer = null; }
@@ -281,13 +302,28 @@
     }).catch(function (err) {
       btn.disabled = false;
       btn.textContent = 'إرسال التسميع';
-      recError('الإرسال ما تمش. اتأكد إن النت شغال وجرّب تاني — التسجيل لسه موجود، تقدر ترسله.');
+      $('btn-dl').hidden = false;
+      recError('الإرسال ما تمش. اتأكد إن النت شغال وجرّب تاني — أو نزّل التسجيل وبعته بأي طريقة تانية.');
     });
   }
 
   /* ---------- تشغيل ---------- */
   function boot() {
-    Promise.all([loadState(), fetchJson('data/surahs.json?v=3')]).then(function (res) {
+    var sel = $('reciter');
+    if (sel) {
+      RECITERS.forEach(function (r) {
+        var o = document.createElement('option');
+        o.value = r.id; o.textContent = r.name;
+        if (r.id === reciterId) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', function () {
+        reciterId = sel.value;
+        try { localStorage.setItem('hifz.reciter', reciterId); } catch (e) {}
+        stopAudio();
+      });
+    }
+    Promise.all([loadState(), fetchJson('data/surahs.json?v=4')]).then(function (res) {
       state = res[0]; surahs = res[1];
       if (!state) { $('prog-txt').textContent = 'مش قادر أحمّل حالة الورد. جرّب تحديث الصفحة.'; return; }
       renderList();
@@ -306,6 +342,15 @@
   $('btn-again').addEventListener('click', function () { resetRecUI(); startRec(); });
   $('btn-again2').addEventListener('click', function () { resetRecUI(); startRec(); });
   $('btn-send').addEventListener('click', sendRec);
+  $('btn-dl').addEventListener('click', function () {
+    if (!recBlob) return;
+    var url = URL.createObjectURL(recBlob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'تسميع-' + (currentSurah ? currentSurah.number : 'surah') + '.webm';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  });
   $('btn-refresh').addEventListener('click', function () {
     localStorage.removeItem(STORE);
     loadState().then(function (s) { if (s) { state = s; renderList(); } });

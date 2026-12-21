@@ -22,7 +22,11 @@
   var state = null;
   var surahs = null;
   var currentSurah = null;
-  var audio = new Audio();
+  var audioA = new Audio();
+  var audioB = new Audio();
+  audioA.preload = 'auto';
+  audioB.preload = 'auto';
+  var audio = audioA;
   var playing = false;
   var playToken = 0;
 
@@ -157,49 +161,53 @@
     });
   }
 
-  function playFile(src) {
+  function playOn(el, src) {
     return new Promise(function (res) {
       var done = function () {
-        audio.removeEventListener('ended', done);
-        audio.removeEventListener('error', done);
+        el.removeEventListener('ended', done);
+        el.removeEventListener('error', done);
         res();
       };
-      audio.addEventListener('ended', done);
-      audio.addEventListener('error', done);
-      audio.src = src;
-      audio.play().catch(function () { done(); });
+      el.addEventListener('ended', done);
+      el.addEventListener('error', done);
+      if (el.getAttribute('src') !== src) el.src = src;
+      try { el.currentTime = 0; } catch (e) {}
+      var pr = el.play();
+      if (pr && pr.catch) pr.catch(function () { done(); });
     });
   }
 
-  function playFrom(i) {
-    if (!currentSurah) return;
-    var list = [];
-    for (var k = i; k < currentSurah.ayahs.length; k++) list.push(k);
-    runSequence(list);
-  }
-
-  function playAll() {
-    if (!currentSurah) return;
-    var list = [];
-    for (var k = 0; k < currentSurah.ayahs.length; k++) list.push(k);
-    runSequence(list);
+  function preload(el, src) {
+    if (el.getAttribute('src') === src) return;
+    el.src = src;
+    try { el.load(); } catch (e) {}
   }
 
   function runSequence(list) {
     var token = ++playToken;
     playing = true;
     $('btn-play').textContent = '■ إيقاف';
+    var cur = audio;
+    var other = (cur === audioA) ? audioB : audioA;
     (async function () {
       for (var n = 0; n < list.length; n++) {
         var idx = list[n];
+        var src = audioUrl(currentSurah.ayahs[idx].g);
+        var nextIdx = list[n + 1];
+        if (nextIdx !== undefined) preload(other, audioUrl(currentSurah.ayahs[nextIdx].g));
         for (var rep = 1; rep <= repeatCount; rep++) {
           if (token !== playToken) return;
+          audio = cur;
           highlight(idx, rep);
-          await playFile(audioUrl(currentSurah.ayahs[idx].g));
+          await playOn(cur, src);
           if (token !== playToken) return;
-          var ok = await wait(pauseSec > 0 ? pauseSec * 1000 : 250, token);
-          if (!ok) return;
+          var lastRep = rep === repeatCount;
+          var lastAyah = n === list.length - 1;
+          if (pauseSec > 0 && !(lastRep && lastAyah)) {
+            if (!(await wait(pauseSec * 1000, token))) return;
+          }
         }
+        var tmp = cur; cur = other; other = tmp;
       }
       if (token === playToken) stopAudio();
     })();
@@ -208,8 +216,11 @@
   function stopAudio() {
     playToken++;
     playing = false;
-    try { audio.pause(); } catch (e) {}
-    audio.removeAttribute('src');
+    try { audioA.pause(); } catch (e) {}
+    try { audioB.pause(); } catch (e) {}
+    audioA.removeAttribute('src');
+    audioB.removeAttribute('src');
+    audio = audioA;
     var nodes = document.querySelectorAll('.ayah');
     for (var k = 0; k < nodes.length; k++) {
       nodes[k].classList.remove('active');
@@ -365,7 +376,7 @@
     var savedRep = Number(store('hifz.repeat'));
     if (savedRep === 1 || savedRep === 3 || savedRep === 5) repeatCount = savedRep;
     var savedPause = store('hifz.pause');
-    if (savedPause !== null && savedPause !== '') pauseSec = Number(savedPause);
+    if (savedPause === '0' || savedPause === '1' || savedPause === '2') pauseSec = Number(savedPause);
 
     var sel = $('reciter');
     if (sel) {
@@ -386,7 +397,7 @@
     wireSeg('seg-pause', function (v) { pauseSec = v; store('hifz.pause', String(v)); stopAudio(); });
     paintSegs();
 
-    Promise.all([loadState(), fetchJson('data/surahs.json?v=5')]).then(function (res) {
+    Promise.all([loadState(), fetchJson('data/surahs.json?v=6')]).then(function (res) {
       state = res[0]; surahs = res[1];
       if (!state) { $('prog-txt').textContent = 'مش قادر أحمّل حالة الورد. جرّب تحديث الصفحة.'; return; }
       renderList();

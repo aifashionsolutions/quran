@@ -5,6 +5,8 @@
   var ENDPOINT = 'https://script.google.com/macros/s/AKfycbx9R4dg9GNI6m1rEY0ECW-QfefCp5ji2646PtGCidfNGYYE_1KoRbOv0lHKDtGPSqTa/exec';
   var RECITE_KEY = 'tasmie-labeeb-7f3k9q2x';
   var AUDIO_BASE = 'https://cdn.islamic.network/quran/audio/';
+  var STORE = 'hifz.state.v1';
+
   var RECITERS = [
     { id: 'ar.alafasy', name: 'مشاري العفاسي', b: 128 },
     { id: 'ar.husary', name: 'محمود خليل الحصري (مرتّل)', b: 128 },
@@ -16,30 +18,24 @@
     { id: 'ar.abdulbasitmurattal', name: 'عبد الباسط عبد الصمد (مرتّل)', b: 64 },
     { id: 'ar.abdullahbasfar', name: 'عبد الله بصفر', b: 64 }
   ];
-  var reciterId = 'ar.alafasy';
-  try { reciterId = localStorage.getItem('hifz.reciter') || 'ar.alafasy'; } catch (e) {}
-
-  function audioUrl(g) {
-    var r = null;
-    for (var i = 0; i < RECITERS.length; i++) { if (RECITERS[i].id === reciterId) r = RECITERS[i]; }
-    if (!r) r = RECITERS[0];
-    return AUDIO_BASE + r.b + '/' + r.id + '/' + g + '.mp3';
-  }
-  var STORE = 'hifz.state.v1';
 
   var state = null;
   var surahs = null;
   var currentSurah = null;
   var audio = new Audio();
   var playing = false;
-  var playIndex = 0;
-  var sequential = false;
+  var playToken = 0;
+
+  var reciterId = 'ar.alafasy';
+  var repeatCount = 3;
+  var pauseSec = 2;
 
   var recorder = null, stream = null, chunks = [], recBlob = null, recTimer = null, recStart = 0;
 
   function $(id) { return document.getElementById(id); }
   function ar(n) { return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) { return null; } }
 
   function fetchJson(url) {
     return fetch(url, { cache: 'no-store' }).then(function (r) {
@@ -68,7 +64,7 @@
     $('bar').style.width = Math.round((doneInOrder / order.length) * 100) + '%';
     $('prog-txt').textContent = 'خلصت ' + ar(doneInOrder) + ' من ' + ar(order.length) + ' سورة من الورد';
 
-    order.forEach(function (n, i) {
+    order.forEach(function (n) {
       var s = surahs[n]; if (!s) return;
       var open = unlocked(s);
       var mem = isMemorized(n);
@@ -81,7 +77,7 @@
       b.appendChild(el('span', 'badge b-lock', ar(s.ayahs.length) + ' آية'));
       b.addEventListener('click', function () {
         if (open || mem) openSurah(n);
-        else flashLocked(s.name);
+        else flashLocked();
       });
       li.appendChild(b); list.appendChild(li);
       if (n === state.current && !mem) {
@@ -104,9 +100,9 @@
     });
   }
 
-  function flashLocked(name) {
+  function flashLocked() {
     var card = $('current-card');
-    card.animate && card.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.02)' }, { transform: 'scale(1)' }], { duration: 260 });
+    if (card.animate) card.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.02)' }, { transform: 'scale(1)' }], { duration: 260 });
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
@@ -121,7 +117,7 @@
       d.dataset.i = i;
       d.appendChild(document.createTextNode(a.t + ' '));
       d.appendChild(el('span', 'num', '﴿' + ar(a.n) + '﴾'));
-      d.addEventListener('click', function () { playOne(i); });
+      d.addEventListener('click', function () { playFrom(i); });
       box.appendChild(d);
     });
     resetRecUI();
@@ -136,63 +132,93 @@
     stopAudio();
   }
 
-  function highlight(i) {
+  /* ---------- التشغيل ---------- */
+  function audioUrl(g) {
+    var r = null;
+    for (var i = 0; i < RECITERS.length; i++) { if (RECITERS[i].id === reciterId) r = RECITERS[i]; }
+    if (!r) r = RECITERS[0];
+    return AUDIO_BASE + r.b + '/' + r.id + '/' + g + '.mp3';
+  }
+
+  function highlight(i, rep) {
     var nodes = document.querySelectorAll('.ayah');
-    for (var k = 0; k < nodes.length; k++) nodes[k].classList.toggle('active', k === i);
+    for (var k = 0; k < nodes.length; k++) {
+      var on = k === i;
+      nodes[k].classList.toggle('active', on);
+      if (on && repeatCount > 1) nodes[k].setAttribute('data-rep', ar(rep) + ' / ' + ar(repeatCount));
+      else nodes[k].removeAttribute('data-rep');
+    }
     if (nodes[i]) nodes[i].scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  function playOne(i) {
+  function wait(ms, token) {
+    return new Promise(function (res) {
+      setTimeout(function () { res(token === playToken); }, ms);
+    });
+  }
+
+  function playFile(src) {
+    return new Promise(function (res) {
+      var done = function () {
+        audio.removeEventListener('ended', done);
+        audio.removeEventListener('error', done);
+        res();
+      };
+      audio.addEventListener('ended', done);
+      audio.addEventListener('error', done);
+      audio.src = src;
+      audio.play().catch(function () { done(); });
+    });
+  }
+
+  function playFrom(i) {
     if (!currentSurah) return;
-    sequential = false;
-    playIndex = i;
-    startPlay();
+    var list = [];
+    for (var k = i; k < currentSurah.ayahs.length; k++) list.push(k);
+    runSequence(list);
   }
 
   function playAll() {
     if (!currentSurah) return;
-    sequential = true;
-    playIndex = 0;
-    startPlay();
+    var list = [];
+    for (var k = 0; k < currentSurah.ayahs.length; k++) list.push(k);
+    runSequence(list);
   }
 
-  function startPlay() {
-    var a = currentSurah.ayahs[playIndex];
-    if (!a) return stopAudio();
-    audio.src = audioUrl(a.g);
-    audio.play().catch(function () {});
+  function runSequence(list) {
+    var token = ++playToken;
     playing = true;
-    highlight(playIndex);
     $('btn-play').textContent = '■ إيقاف';
-    $('btn-replay').hidden = false;
+    (async function () {
+      for (var n = 0; n < list.length; n++) {
+        var idx = list[n];
+        for (var rep = 1; rep <= repeatCount; rep++) {
+          if (token !== playToken) return;
+          highlight(idx, rep);
+          await playFile(audioUrl(currentSurah.ayahs[idx].g));
+          if (token !== playToken) return;
+          var ok = await wait(pauseSec > 0 ? pauseSec * 1000 : 250, token);
+          if (!ok) return;
+        }
+      }
+      if (token === playToken) stopAudio();
+    })();
   }
 
   function stopAudio() {
+    playToken++;
     playing = false;
     try { audio.pause(); } catch (e) {}
     audio.removeAttribute('src');
     var nodes = document.querySelectorAll('.ayah');
-    for (var k = 0; k < nodes.length; k++) nodes[k].classList.remove('active');
+    for (var k = 0; k < nodes.length; k++) {
+      nodes[k].classList.remove('active');
+      nodes[k].removeAttribute('data-rep');
+    }
     $('btn-play').textContent = '▶ اسمع السورة';
   }
 
-  audio.addEventListener('ended', function () {
-    if (!playing) return;
-    if (!sequential) { stopAudio(); return; }
-    playIndex += 1;
-    if (playIndex >= currentSurah.ayahs.length) { stopAudio(); return; }
-    startPlay();
-  });
-  audio.addEventListener('error', function () {
-    if (!playing) return;
-    if (sequential) {
-      playIndex += 1;
-      if (playIndex < currentSurah.ayahs.length) { startPlay(); return; }
-    }
-    stopAudio();
-  });
-
-  /* ---------- تسجيل ---------- */
+  /* ---------- التسجيل ---------- */
   function resetRecUI() {
     recBlob = null;
     if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
@@ -204,6 +230,7 @@
     $('btn-dl').hidden = true;
     $('rec-error').textContent = '';
     $('btn-send').disabled = false;
+    $('btn-send').textContent = 'إرسال التسميع';
     if (recTimer) { clearInterval(recTimer); recTimer = null; }
   }
 
@@ -221,6 +248,7 @@
       recError('المتصفح ده مش بيدعم التسجيل. افتح الصفحة في كروم.');
       return;
     }
+    stopAudio();
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
       .then(function (s) {
         stream = s;
@@ -249,7 +277,7 @@
           $('rec-timer').textContent = Math.floor(s2 / 60) + ':' + ('0' + (s2 % 60)).slice(-2);
         }, 500);
       })
-      .catch(function (e) {
+      .catch(function () {
         recError('مش قادر أوصل للميكروفون. لازم تسمح للمتصفح بالميكروفون من إعدادات الموقع.');
       });
   }
@@ -299,7 +327,7 @@
       $('rec-done').hidden = true;
       $('rec-sent').hidden = false;
       try { localStorage.setItem('hifz.sent.' + currentSurah.number, String(Date.now())); } catch (e) {}
-    }).catch(function (err) {
+    }).catch(function () {
       btn.disabled = false;
       btn.textContent = 'إرسال التسميع';
       $('btn-dl').hidden = false;
@@ -307,8 +335,38 @@
     });
   }
 
+  /* ---------- الخيارات ---------- */
+  function paintSegs() {
+    [['seg-repeat', repeatCount], ['seg-pause', pauseSec]].forEach(function (pair) {
+      var box = $(pair[0]);
+      if (!box) return;
+      var kids = box.querySelectorAll('button');
+      for (var i = 0; i < kids.length; i++) {
+        kids[i].classList.toggle('on', Number(kids[i].dataset.v) === Number(pair[1]));
+      }
+    });
+  }
+
+  function wireSeg(id, onPick) {
+    var box = $(id);
+    if (!box) return;
+    box.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || t.tagName !== 'BUTTON') return;
+      onPick(Number(t.dataset.v));
+      paintSegs();
+    });
+  }
+
   /* ---------- تشغيل ---------- */
   function boot() {
+    var savedReciter = store('hifz.reciter');
+    if (savedReciter) reciterId = savedReciter;
+    var savedRep = Number(store('hifz.repeat'));
+    if (savedRep === 1 || savedRep === 3 || savedRep === 5) repeatCount = savedRep;
+    var savedPause = store('hifz.pause');
+    if (savedPause !== null && savedPause !== '') pauseSec = Number(savedPause);
+
     var sel = $('reciter');
     if (sel) {
       RECITERS.forEach(function (r) {
@@ -319,11 +377,16 @@
       });
       sel.addEventListener('change', function () {
         reciterId = sel.value;
-        try { localStorage.setItem('hifz.reciter', reciterId); } catch (e) {}
+        store('hifz.reciter', reciterId);
         stopAudio();
       });
     }
-    Promise.all([loadState(), fetchJson('data/surahs.json?v=4')]).then(function (res) {
+
+    wireSeg('seg-repeat', function (v) { repeatCount = v; store('hifz.repeat', String(v)); stopAudio(); });
+    wireSeg('seg-pause', function (v) { pauseSec = v; store('hifz.pause', String(v)); stopAudio(); });
+    paintSegs();
+
+    Promise.all([loadState(), fetchJson('data/surahs.json?v=5')]).then(function (res) {
       state = res[0]; surahs = res[1];
       if (!state) { $('prog-txt').textContent = 'مش قادر أحمّل حالة الورد. جرّب تحديث الصفحة.'; return; }
       renderList();
@@ -352,7 +415,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   });
   $('btn-refresh').addEventListener('click', function () {
-    localStorage.removeItem(STORE);
+    try { localStorage.removeItem(STORE); } catch (e) {}
     loadState().then(function (s) { if (s) { state = s; renderList(); } });
   });
 

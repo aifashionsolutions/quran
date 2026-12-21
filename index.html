@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <div id="app">
@@ -58,6 +58,25 @@
       <select id="reciter"></select>
     </div>
 
+    <div class="opts">
+      <div class="opt">
+        <span class="opt-label">تكرار الآية</span>
+        <div class="seg" id="seg-repeat">
+          <button type="button" data-v="1">١</button>
+          <button type="button" data-v="3">٣</button>
+          <button type="button" data-v="5">٥</button>
+        </div>
+      </div>
+      <div class="opt">
+        <span class="opt-label">وقفة بعد الآية</span>
+        <div class="seg" id="seg-pause">
+          <button type="button" data-v="0">بدون</button>
+          <button type="button" data-v="1">١ ث</button>
+          <button type="button" data-v="2">٢ ث</button>
+        </div>
+      </div>
+    </div>
+
     <div class="actions-top">
       <button class="btn primary" id="btn-play" type="button">▶ اسمع السورة</button>
       <button class="btn ghost" id="btn-replay" type="button" hidden>▶ من الأول</button>
@@ -95,6 +114,6 @@
   </section>
 
 </div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

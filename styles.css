@@ -84,3 +84,12 @@ audio{width:100%;margin:0 0 14px}
 .reciter-row{display:flex;align-items:center;gap:10px;margin:14px 0 0}
 .reciter-row label{color:var(--gold);font-size:.92rem;font-weight:600;white-space:nowrap}
 .reciter-row select{flex:1;font-family:inherit;font-size:1rem;padding:12px 14px;min-height:48px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+
+.opts{display:flex;flex-direction:column;gap:10px;margin:12px 0 0}
+.opt{display:flex;align-items:center;gap:10px}
+.opt-label{color:var(--gold);font-size:.9rem;font-weight:600;min-width:96px}
+.seg{display:flex;flex:1;gap:6px}
+.seg button{flex:1;font-family:inherit;font-size:1rem;font-weight:700;min-height:46px;border-radius:12px;background:var(--card);color:var(--muted);border:1px solid var(--line)}
+.seg button.on{background:rgba(220,194,132,.18);color:var(--gold-2);border-color:var(--gold)}
+.ayah{position:relative}
+.ayah.active[data-rep]::after{content:attr(data-rep);position:absolute;top:2px;left:8px;font-family:"Cairo",sans-serif;font-size:.72rem;font-weight:700;color:var(--gold);background:rgba(4,24,44,.85);border:1px solid var(--gold);border-radius:99px;padding:1px 8px}

@@ -287,7 +287,7 @@
 
   /* ---------- تشغيل ---------- */
   function boot() {
-    Promise.all([loadState(), fetchJson('data/surahs.json?v=1')]).then(function (res) {
+    Promise.all([loadState(), fetchJson('data/surahs.json?v=3')]).then(function (res) {
       state = res[0]; surahs = res[1];
       if (!state) { $('prog-txt').textContent = 'مش قادر أحمّل حالة الورد. جرّب تحديث الصفحة.'; return; }
       renderList();

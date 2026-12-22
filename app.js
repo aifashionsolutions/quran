@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbx9R4dg9GNI6m1rEY0ECW-QfefCp5ji2646PtGCidfNGYYE_1KoRbOv0lHKDtGPSqTa/exec';
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbwAM23YUpy9EmH52SNV3yKgSG2eB7WcEEFq4xraOZMKWfe1UmRtT_-3JpRetYmwxN8J/exec';
   var RECITE_KEY = 'tasmie-labeeb-7f3k9q2x';
   var AUDIO_BASE = 'https://cdn.islamic.network/quran/audio/';
   var STORE = 'hifz.state.v1';
@@ -21,6 +21,7 @@
 
   var state = null;
   var surahs = null;
+  var decisions = {};
   var currentSurah = null;
   var audioA = new Audio();
   var audioB = new Audio();
@@ -56,37 +57,89 @@
       .catch(function () { return cached; });
   }
 
-  function unlocked(s) { return (s.verified || []).indexOf(s.number) >= 0 || s.number === state.current; }
-  function isMemorized(n) { return (state.verified || []).indexOf(n) >= 0; }
+  function loadDecisions() {
+    return fetchJson(ENDPOINT + '?recitedecisions=1&z=' + Date.now())
+      .then(function (j) {
+        decisions = (j && j.ok && j.decisions) ? j.decisions : {};
+        return decisions;
+      })
+      .catch(function () { return decisions; });
+  }
+
+  function isMemorized(n) { return (state.verified || []).indexOf(n) >= 0 || (state.memorized || []).indexOf(n) >= 0; }
+
+  function surahState(n) {
+    var d = decisions[String(n)];
+    if (!d || !d.submissions) return 'new';
+    if (d.decision === 'مقبول') return 'accepted';
+    if (d.decision === 'يحتاج إعادة' && Number(d.decidedRow) >= Number(d.lastRow)) return 'redo';
+    return 'pending';
+  }
+
+  function currentNumber() {
+    var order = state.order || [];
+    for (var i = 0; i < order.length; i++) {
+      if (surahState(order[i]) !== 'accepted') return order[i];
+    }
+    return order.length ? order[order.length - 1] : null;
+  }
+
+  function isOpen(n) {
+    var order = state.order || [];
+    var cur = currentNumber();
+    var idx = order.indexOf(n), cidx = order.indexOf(cur);
+    if (idx < 0) return isMemorized(n);
+    if (cidx < 0) return true;
+    return idx <= cidx;
+  }
+
+  function badgeFor(n) {
+    if (isMemorized(n)) return ['محفوظ', 'b-mem'];
+    var st = surahState(n);
+    if (st === 'accepted') return ['مقبولة', 'b-ok'];
+    if (st === 'redo') return ['يحتاج إعادة', 'b-bad'];
+    if (st === 'pending') return ['قيد الحفظ', 'b-open'];
+    return isOpen(n) ? ['لم تبدأ', 'b-open'] : ['مقفولة', 'b-lock'];
+  }
 
   function renderList() {
     var order = state.order || [];
     var list = $('list'); list.innerHTML = '';
     var memList = $('list-mem'); memList.innerHTML = '';
 
-    var doneInOrder = order.filter(isMemorized).length;
-    $('bar').style.width = Math.round((doneInOrder / order.length) * 100) + '%';
-    $('prog-txt').textContent = 'خلصت ' + ar(doneInOrder) + ' من ' + ar(order.length) + ' سورة من الورد';
+    var done = order.filter(function (n) { return surahState(n) === 'accepted'; }).length;
+    $('bar').style.width = Math.round((done / order.length) * 100) + '%';
+    $('prog-txt').textContent = 'خلصت ' + ar(done) + ' من ' + ar(order.length) + ' سورة من الورد';
+
+    var cur = currentNumber();
+    var curName = (surahs[cur] && (surahs[cur].short || surahs[cur].name)) || '';
 
     order.forEach(function (n) {
       var s = surahs[n]; if (!s) return;
-      var open = unlocked(s);
+      var open = isOpen(n);
       var mem = isMemorized(n);
+      var bd = badgeFor(n);
       var li = el('li');
       var b = el('button', 'item' + (open || mem ? '' : ' locked'));
       b.type = 'button';
-      b.appendChild(el('span', 'badge ' + (mem ? 'b-mem' : (open ? 'b-open' : 'b-lock')),
-        mem ? 'محفوظ' : (open ? 'مفتوحة' : 'مقفولة')));
+      if (!open && !mem) b.disabled = true;
+      b.appendChild(el('span', 'badge ' + bd[1], bd[0]));
       b.appendChild(el('span', 'nm', s.short || s.name.replace('سُورَةُ ', '')));
       b.appendChild(el('span', 'badge b-lock', ar(s.ayahs.length) + ' آية'));
-      b.addEventListener('click', function () {
-        if (open || mem) openSurah(n);
-        else flashLocked();
-      });
-      li.appendChild(b); list.appendChild(li);
-      if (n === state.current && !mem) {
+      b.addEventListener('click', function () { if (open || mem) openSurah(n); });
+      li.appendChild(b);
+      if (!open && !mem) {
+        var hint = el('div', 'lock-hint', 'ضلّع «' + curName + '» الأول');
+        li.appendChild(hint);
+      }
+      list.appendChild(li);
+
+      if (n === cur && !mem) {
         $('cc-name').textContent = s.name.replace('سُورَةُ ', '');
         $('current-card').hidden = false;
+        var st = surahState(n);
+        $('cc-state').textContent = st === 'redo' ? 'السورة دي محتاجة إعادة — اسمع الملاحظة' : (st === 'pending' ? 'تسميعك وصل — مستني المراجعة' : 'ضلّع السورة دي الأول');
+        $('cc-state').className = 'cc-state' + (st === 'redo' ? ' bad' : '');
         $('btn-open-current').onclick = function () { openSurah(n); };
       }
     });
@@ -104,25 +157,34 @@
     });
   }
 
-  function flashLocked() {
-    var card = $('current-card');
-    if (card.animate) card.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.02)' }, { transform: 'scale(1)' }], { duration: 260 });
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-
   function openSurah(n) {
     var s = surahs[n]; if (!s) return;
     currentSurah = s;
     $('s-name').textContent = s.name.replace('سُورَةُ ', '');
-    $('s-meta').textContent = ar(s.ayahs.length) + ' آية · ' + (isMemorized(n) ? 'محفوظة قبل كده' : 'ورد النهاردة');
+    var st = surahState(n);
+    var stTxt = st === 'accepted' ? 'مقبولة' : (st === 'redo' ? 'محتاجة إعادة' : (st === 'pending' ? 'مستنية المراجعة' : 'ورد النهاردة'));
+    $('s-meta').textContent = ar(s.ayahs.length) + ' آية · ' + stTxt;
+
+    var note = $('review-note');
+    var d = decisions[String(n)];
+    if (st === 'redo' && d && d.note) {
+      note.textContent = 'ملاحظة المراجعة: ' + d.note;
+      note.hidden = false;
+    } else if (st === 'redo') {
+      note.textContent = 'ملاحظة المراجعة: محتاجة إعادة — راجع الآيات وصلّح الأخطاء.';
+      note.hidden = false;
+    } else {
+      note.hidden = true;
+    }
+
     var box = $('ayat'); box.innerHTML = '';
     s.ayahs.forEach(function (a, i) {
-      var d = el('div', 'ayah');
-      d.dataset.i = i;
-      d.appendChild(document.createTextNode(a.t + ' '));
-      d.appendChild(el('span', 'num', '﴿' + ar(a.n) + '﴾'));
-      d.addEventListener('click', function () { playFrom(i); });
-      box.appendChild(d);
+      var d2 = el('div', 'ayah');
+      d2.dataset.i = i;
+      d2.appendChild(document.createTextNode(a.t + ' '));
+      d2.appendChild(el('span', 'num', '﴿' + ar(a.n) + '﴾'));
+      d2.addEventListener('click', function () { playFrom(i); });
+      box.appendChild(d2);
     });
     resetRecUI();
     show('surah');
@@ -366,6 +428,7 @@
       $('rec-done').hidden = true;
       $('rec-sent').hidden = false;
       try { localStorage.setItem('hifz.sent.' + currentSurah.number, String(Date.now())); } catch (e) {}
+      loadDecisions().then(function () { renderList(); });
     }).catch(function () {
       btn.disabled = false;
       btn.textContent = 'إرسال التسميع';
@@ -425,12 +488,12 @@
     wireSeg('seg-pause', function (v) { pauseSec = v; store('hifz.pause', String(v)); stopAudio(); });
     paintSegs();
 
-    Promise.all([loadState(), fetchJson('data/surahs.json?v=6')]).then(function (res) {
+    Promise.all([loadState(), fetchJson('data/surahs.json?v=8'), loadDecisions()]).then(function (res) {
       state = res[0]; surahs = res[1];
       if (!state) { $('prog-txt').textContent = 'مش قادر أحمّل حالة الورد. جرّب تحديث الصفحة.'; return; }
       renderList();
       var m = (location.hash || '').match(/^#s(\d+)$/);
-      if (m && surahs[m[1]] && (unlocked(surahs[m[1]]) || isMemorized(+m[1]))) openSurah(+m[1]);
+      if (m && surahs[m[1]] && isOpen(+m[1])) openSurah(+m[1]);
     }).catch(function () {
       $('prog-txt').textContent = 'مش قادر أحمّل بيانات الصفحة. اتأكد من النت وجرّب تحديث.';
     });
@@ -455,7 +518,9 @@
   });
   $('btn-refresh').addEventListener('click', function () {
     try { localStorage.removeItem(STORE); } catch (e) {}
-    loadState().then(function (s) { if (s) { state = s; renderList(); } });
+    Promise.all([loadState(), loadDecisions()]).then(function (r) {
+      if (r[0]) { state = r[0]; renderList(); }
+    });
   });
 
   boot();

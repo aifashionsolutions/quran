@@ -93,3 +93,11 @@ audio{width:100%;margin:0 0 14px}
 .seg button.on{background:rgba(220,194,132,.18);color:var(--gold-2);border-color:var(--gold)}
 .ayah{position:relative}
 .ayah.active[data-rep]::after{content:attr(data-rep);position:absolute;top:2px;left:8px;font-family:"Cairo",sans-serif;font-size:.72rem;font-weight:700;color:var(--gold);background:rgba(4,24,44,.85);border:1px solid var(--gold);border-radius:99px;padding:1px 8px}
+
+.cc-state{color:var(--muted);font-size:.84rem;margin:-6px 0 14px}
+.cc-state.bad{color:#F0B27A}
+.b-ok{background:rgba(63,191,127,.18);color:var(--ok);border:1px solid rgba(63,191,127,.55)}
+.b-bad{background:rgba(224,112,95,.18);color:#F0B27A;border:1px solid rgba(224,112,95,.6)}
+.lock-hint{color:var(--muted);font-size:.78rem;margin:4px 6px 0;text-align:right}
+.item[disabled]{opacity:.5}
+.review-note{background:rgba(224,112,95,.14);border:1px solid rgba(224,112,95,.55);color:#F6C9A8;border-radius:14px;padding:12px 14px;margin:12px 0 4px;font-size:.92rem;line-height:1.6}

@@ -157,25 +157,28 @@
     });
   }
 
+  function refreshSurahHeader(n) {
+    var s = surahs[n]; if (!s) return;
+    var st = surahState(n);
+    var stTxt = st === 'accepted' ? 'مقبولة' : (st === 'redo' ? 'محتاجة إعادة' : (st === 'pending' ? 'مستنية المراجعة' : 'ورد النهاردة'));
+    $('s-meta').textContent = ar(s.ayahs.length) + ' آية · ' + stTxt;
+    var note = $('review-note');
+    var d = decisions[String(n)];
+    if (st !== 'accepted' && d && d.decision) {
+      var label = st === 'redo' ? 'ملاحظة المراجعة: ' : 'ملاحظة المراجعة السابقة: ';
+      note.textContent = label + (d.note || 'راجع الآيات وصلّح الأخطاء.');
+      note.hidden = false;
+      note.className = 'review-note' + (st === 'redo' ? '' : ' old');
+    } else {
+      note.hidden = true;
+    }
+  }
+
   function openSurah(n) {
     var s = surahs[n]; if (!s) return;
     currentSurah = s;
     $('s-name').textContent = s.name.replace('سُورَةُ ', '');
-    var st = surahState(n);
-    var stTxt = st === 'accepted' ? 'مقبولة' : (st === 'redo' ? 'محتاجة إعادة' : (st === 'pending' ? 'مستنية المراجعة' : 'ورد النهاردة'));
-    $('s-meta').textContent = ar(s.ayahs.length) + ' آية · ' + stTxt;
-
-    var note = $('review-note');
-    var d = decisions[String(n)];
-    if (st === 'redo' && d && d.note) {
-      note.textContent = 'ملاحظة المراجعة: ' + d.note;
-      note.hidden = false;
-    } else if (st === 'redo') {
-      note.textContent = 'ملاحظة المراجعة: محتاجة إعادة — راجع الآيات وصلّح الأخطاء.';
-      note.hidden = false;
-    } else {
-      note.hidden = true;
-    }
+    refreshSurahHeader(n);
 
     var box = $('ayat'); box.innerHTML = '';
     s.ayahs.forEach(function (a, i) {
@@ -428,7 +431,10 @@
       $('rec-done').hidden = true;
       $('rec-sent').hidden = false;
       try { localStorage.setItem('hifz.sent.' + currentSurah.number, String(Date.now())); } catch (e) {}
-      loadDecisions().then(function () { renderList(); });
+      loadDecisions().then(function () {
+        renderList();
+        if (currentSurah) refreshSurahHeader(currentSurah.number);
+      });
     }).catch(function () {
       btn.disabled = false;
       btn.textContent = 'إرسال التسميع';

@@ -101,3 +101,5 @@ audio{width:100%;margin:0 0 14px}
 .lock-hint{color:var(--muted);font-size:.78rem;margin:4px 6px 0;text-align:right}
 .item[disabled]{opacity:.5}
 .review-note{background:rgba(224,112,95,.14);border:1px solid rgba(224,112,95,.55);color:#F6C9A8;border-radius:14px;padding:12px 14px;margin:12px 0 4px;font-size:.92rem;line-height:1.6}
+
+.review-note.old{background:rgba(220,194,132,.10);border-color:rgba(220,194,132,.5);color:#EBD9AE}

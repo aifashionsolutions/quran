@@ -129,7 +129,7 @@
       b.addEventListener('click', function () { if (open || mem) openSurah(n); });
       li.appendChild(b);
       if (!open && !mem) {
-        var hint = el('div', 'lock-hint', 'ضلّع «' + curName + '» الأول');
+        var hint = el('div', 'lock-hint', 'خلّص «' + curName + '» الأول');
         li.appendChild(hint);
       }
       list.appendChild(li);

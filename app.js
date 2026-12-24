@@ -195,6 +195,22 @@
     location.hash = 's' + n;
   }
 
+  /* فتح سورة من اللينك (#s96) مهما كانت حالتها */
+  function openFromHash() {
+    var m = (location.hash || '').match(/^#s(\d+)$/);
+    if (!m) return false;
+    var n = +m[1];
+    if (!surahs || !surahs[n]) return false;
+    if (currentSurah === surahs[n] && $('screen-surah') && !$('screen-surah').hidden) return true;
+    openSurah(n);
+    return true;
+  }
+
+  window.addEventListener('hashchange', function () {
+    if (!surahs) return;
+    if (!openFromHash()) { show('list'); renderList(); }
+  });
+
   function show(which) {
     $('screen-list').hidden = which !== 'list';
     $('screen-surah').hidden = which !== 'surah';
@@ -498,8 +514,7 @@
       state = res[0]; surahs = res[1];
       if (!state) { $('prog-txt').textContent = 'مش قادر أحمّل حالة الورد. جرّب تحديث الصفحة.'; return; }
       renderList();
-      var m = (location.hash || '').match(/^#s(\d+)$/);
-      if (m && surahs[m[1]] && isOpen(+m[1])) openSurah(+m[1]);
+      openFromHash();
     }).catch(function () {
       $('prog-txt').textContent = 'مش قادر أحمّل بيانات الصفحة. اتأكد من النت وجرّب تحديث.';
     });

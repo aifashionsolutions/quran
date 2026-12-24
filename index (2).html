@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04182C">
+<title>ورد الصلاة — حفظ وتسميع</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=12">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ورد الصلاة">
+</head>
+<body>
+<div id="app">
+
+  <section id="screen-list" class="screen">
+    <header class="top">
+      <div>
+        <h1>ورد الصلاة</h1>
+        <p class="sub">سورة واحدة في المرة — تسمّع، وأنا أراجع وأفتح اللي بعدها</p>
+      </div>
+      <button id="btn-refresh" class="icon-btn" type="button" title="تحديث الحالة">تحديث</button>
+    </header>
+
+    <div class="progress-wrap">
+      <div class="progress"><span id="bar"></span></div>
+      <div class="progress-txt"><span id="prog-txt">…</span></div>
+    </div>
+
+    <div id="current-card" class="current-card" hidden>
+      <div class="cc-label">السورة المفتوحة دلوقتي</div>
+      <div class="cc-name" id="cc-name">—</div>
+      <div class="cc-state" id="cc-state"></div>
+      <button class="btn primary big" id="btn-open-current" type="button">افتح السورة</button>
+    </div>
+
+    <h2 class="sec-title">الورد بالترتيب</h2>
+    <ol id="list" class="list"></ol>
+
+    <h2 class="sec-title">محفوظ قبل كده</h2>
+    <ol id="list-mem" class="list mem"></ol>
+
+    <p class="foot">التسميع بيترفع على درايف في فولدر «تسميع لبيب» — مش محتاج تبعته في الشات.</p>
+  </section>
+
+  <section id="screen-surah" class="screen" hidden>
+    <header class="top surah-top">
+      <button id="btn-back" class="icon-btn" type="button">رجوع</button>
+      <div class="st-title">
+        <h1 id="s-name">—</h1>
+        <p class="sub" id="s-meta">—</p>
+      </div>
+    </header>
+
+    <div class="basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+
+    <div class="review-note" id="review-note" hidden></div>
+
+    <div class="reciter-row">
+      <label for="reciter">القارئ</label>
+      <select id="reciter"></select>
+    </div>
+
+    <div class="opts">
+      <div class="opt">
+        <span class="opt-label">تكرار الآية</span>
+        <div class="seg" id="seg-repeat">
+          <button type="button" data-v="1">١</button>
+          <button type="button" data-v="3">٣</button>
+          <button type="button" data-v="5">٥</button>
+        </div>
+      </div>
+      <div class="opt">
+        <span class="opt-label">وقفة بعد الآية</span>
+        <div class="seg" id="seg-pause">
+          <button type="button" data-v="0">بدون</button>
+          <button type="button" data-v="1">١ ث</button>
+          <button type="button" data-v="2">٢ ث</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions-top">
+      <button class="btn primary" id="btn-play" type="button">▶ اسمع السورة</button>
+      <button class="btn ghost" id="btn-replay" type="button" hidden>▶ من الأول</button>
+    </div>
+
+    <p class="hint" id="play-hint" hidden></p>
+
+    <div id="ayat" class="ayat"></div>
+
+    <div class="rec-panel">
+      <div id="rec-idle">
+        <button class="btn record" id="btn-rec" type="button">🎙 سجّل تسميعك</button>
+        <p class="hint">اقرأ السورة كلها بصوت واضح، وبعد ما تخلص اسمع تسجيلك قبل ما ترسله.</p>
+      </div>
+
+      <div id="rec-live" hidden>
+        <div class="rec-timer" id="rec-timer">0:00</div>
+        <button class="btn stop" id="btn-stop" type="button">■ إيقاف التسجيل</button>
+      </div>
+
+      <div id="rec-done" hidden>
+        <p class="done-title">تسجيلك جاهز — اسمعه الأول</p>
+        <audio id="rec-audio" controls preload="metadata"></audio>
+        <button class="btn primary big" id="btn-send" type="button">إرسال التسميع</button>
+        <button class="btn ghost" id="btn-again" type="button">سجّل تاني</button>
+        <button class="btn ghost" id="btn-dl" type="button" hidden>نزّل التسجيل على الموبايل</button>
+      </div>
+
+      <div id="rec-sent" hidden>
+        <p class="sent-title">✓ تم إرسال تسميعك — مستني المراجعة</p>
+        <p class="hint">السورة دي هتفضل هي المفتوحة لحد ما أراجع التسميع وأفتح اللي بعدها. تقدر تقفل الصفحة وتفتحها تاني بعدين.</p>
+        <button class="btn ghost" id="btn-again2" type="button">سجّل تاني</button>
+      </div>
+
+      <div id="rec-error" class="err" hidden></div>
+    </div>
+  </section>
+
+</div>
+<script src="app.js?v=12"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>

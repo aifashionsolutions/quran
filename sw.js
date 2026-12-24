@@ -1,6 +1,6 @@
 // خدمة التطبيق: بيخلي ورد الصلاة يفتح من غير نت، وبيحدّث نفسه لما الملفات تتغير.
-const CACHE = 'quran-v2';
-const SHELL = ['./', './index.html', './styles.css', './app.js', './data/surahs.json', './data/state.json',
+const CACHE = 'quran-v3';
+const SHELL = ['./', './index.html', './styles.css', './app-v12.js', './surahs.json', './data/state.json',
     './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
